@@ -1,0 +1,909 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SecureSight • OT/IT Asset Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.6.0/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+        body { font-family: 'Inter', system-ui, sans-serif; }
+        .glass { background: rgba(255,255,255,0.05); backdrop-filter: blur(12px); }
+        .risk-bar { transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1); }
+        .modal { animation: modalPop 0.3s cubic-bezier(0.34, 1.56, 0.64, 1); }
+        @keyframes modalPop { from { opacity: 0; transform: scale(0.8) translateY(20px); } to { opacity: 1; transform: scale(1) translateY(0); } }
+        .nav-link { position: relative; }
+        .nav-link:after { content: ''; position: absolute; bottom: -2px; left: 0; width: 0; height: 2px; background: #22d3ee; transition: width 0.3s; }
+        .nav-link:hover:after, .nav-link.active:after { width: 100%; }
+    </style>
+</head>
+<body class="bg-zinc-950 text-zinc-200">
+
+    <!-- NAVBAR -->
+    <nav class="bg-zinc-900 border-b border-zinc-800 fixed w-full z-50">
+        <div class="max-w-screen-2xl mx-auto px-8 py-4 flex items-center justify-between">
+            <div class="flex items-center gap-x-3">
+                <div class="w-9 h-9 bg-cyan-500 rounded-2xl flex items-center justify-center text-black font-bold text-2xl">S</div>
+                <div>
+                    <span class="font-bold text-3xl tracking-tighter">Stallions</span>
+                    <span class="text-xs text-cyan-400 block -mt-1">OT + IT VISIBILITY</span>
+                </div>
+            </div>
+            
+            <div class="flex items-center gap-x-8 text-sm">
+                <a href="#" onclick="switchTab(0)" class="nav-link font-medium active text-cyan-400">DASHBOARD</a>
+                <a href="#" onclick="switchTab(1)" class="nav-link font-medium text-zinc-400 hover:text-zinc-200">ALL ASSETS</a>
+                <a href="#" onclick="switchTab(2)" class="nav-link font-medium text-zinc-400 hover:text-zinc-200">RISK ANALYSIS</a>
+                <a href="#" onclick="switchTab(3)" class="nav-link font-medium text-zinc-400 hover:text-zinc-200">REPORTS</a>
+            </div>
+            <button onclick="openAddModal()" 
+        class="flex items-center gap-x-2 bg-violet-600 hover:bg-violet-700 px-5 py-2 rounded-3xl text-sm font-medium">
+    <i class="fa-solid fa-plus"></i>
+    <span>Add Device</span>
+</button>
+            <div class="flex items-center gap-x-4">
+                <div class="flex items-center gap-x-2 bg-zinc-800 px-4 py-2 rounded-3xl text-sm">
+                    <i class="fa-solid fa-circle text-emerald-400"></i>
+                    <span class="font-medium">All Systems Online</span>
+                </div>
+                <div class="w-8 h-8 bg-zinc-700 rounded-2xl flex items-center justify-center cursor-pointer hover:bg-zinc-600">
+                    <i class="fa-solid fa-bell"></i>
+                </div>
+                <button onclick="enablePush()" 
+        class="flex items-center gap-x-2 bg-emerald-600 hover:bg-emerald-700 px-5 py-2 rounded-3xl text-sm font-medium">
+    <i class="fa-solid fa-bell"></i>
+    <span>Enable Push</span>
+</button>
+                <div class="flex items-center gap-x-3">
+                    <div class="text-right">
+                        <div class="text-sm font-semibold">Neela Sharma</div>
+                        <div class="text-xs text-zinc-500">Security Architect • Hyderabad</div>
+                    </div>
+                    <div class="w-9 h-9 bg-gradient-to-br from-cyan-400 to-violet-500 rounded-2xl flex items-center justify-center text-white font-bold">NS</div>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <div class="flex pt-20 max-w-screen-2xl mx-auto">
+
+        <!-- SIDEBAR -->
+        <div class="w-72 bg-zinc-900 border-r border-zinc-800 h-screen fixed p-6">
+            <div class="mb-10">
+                <div class="uppercase text-xs tracking-widest text-zinc-500 mb-3">Core Metrics</div>
+                <div id="sidebar-metrics" class="space-y-6"></div>
+            </div>
+
+            <div class="mb-8">
+                <div class="uppercase text-xs tracking-widest text-zinc-500 mb-3">QUICK FILTERS</div>
+                <div class="space-y-2">
+                    <button onclick="filterByRisk(100)" class="w-full text-left px-4 py-3 bg-zinc-800 hover:bg-red-950 rounded-2xl flex items-center gap-x-3 text-sm">
+                        <span class="text-red-400">●</span> Critical Risk
+                    </button>
+                    <button onclick="filterByRisk(70)" class="w-full text-left px-4 py-3 bg-zinc-800 hover:bg-orange-950 rounded-2xl flex items-center gap-x-3 text-sm">
+                        <span class="text-orange-400">●</span> High Risk
+                    </button>
+                    <button onclick="showAll()" class="w-full text-left px-4 py-3 bg-zinc-800 hover:bg-zinc-700 rounded-2xl flex items-center gap-x-3 text-sm">
+                        <span class="text-emerald-400">●</span> All Devices
+                    </button>
+                </div>
+            </div>
+
+            <div>
+                <div class="uppercase text-xs tracking-widest text-zinc-500 mb-3">PROTOCOLS</div>
+                <div id="protocol-list" class="space-y-1 text-sm"></div>
+            </div>
+
+            <div class="absolute bottom-8 left-6 right-6">
+                <div class="glass border border-zinc-700 rounded-3xl p-5 text-xs">
+                    <div class="flex items-center justify-between">
+                        <div>Last Scan</div>
+                        <div class="text-emerald-400 font-medium">Feb 20, 2026 20:17 IST</div>
+                    </div>
+                    <div class="h-2 bg-zinc-700 rounded-full mt-4 overflow-hidden">
+                        <div class="h-2 bg-gradient-to-r from-cyan-400 to-emerald-400 w-[92%] rounded-full"></div>
+                    </div>
+                    <div class="text-[10px] text-zinc-500 mt-1">92% coverage • 20 devices discovered</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- MAIN CONTENT -->
+        <div class="flex-1 ml-72 p-8">
+
+            <!-- TAB CONTENTS -->
+            <!-- TAB 0: DASHBOARD -->
+            <div id="tab-0" class="tab-content">
+                <div class="flex justify-between items-end mb-8">
+                    <div>
+                        <h1 class="text-5xl font-semibold tracking-tighter">Asset Risk Dashboard</h1>
+                        <p class="text-zinc-500 mt-2">20 devices • 11 high-risk • Live from Hyderabad Campus</p>
+                    </div>
+                    <button onclick="exportCSV()" 
+                            class="flex items-center gap-x-2 bg-white text-black px-6 py-3 rounded-3xl font-semibold hover:scale-105 transition">
+                        <i class="fa-solid fa-download"></i>
+                        Export Report
+                    </button>
+                </div>
+
+                <!-- KPI ROW -->
+                <div class="grid grid-cols-4 gap-6 mb-10" id="kpi-row"></div>
+                                <!-- QUICK REAL-TIME IP SCANNER -->
+                <div class="mb-8 bg-zinc-900 border border-emerald-900/30 rounded-3xl p-6">
+                    <div class="flex items-center gap-4">
+                        <div class="flex-1">
+                            <label class="block text-xs text-emerald-400 tracking-widest mb-1">🔍 QUICK REAL-TIME SCAN</label>
+                            <input id="scan-ip-input" 
+                                   type="text" 
+                                   placeholder="10.0.1.5" 
+                                   class="w-full bg-zinc-800 border border-zinc-700 focus:border-emerald-500 rounded-3xl px-6 py-3.5 text-sm outline-none">
+                        </div>
+                        <button onclick="performIPScan()" 
+                                class="mt-6 bg-emerald-600 hover:bg-emerald-700 px-10 py-3.5 rounded-3xl font-semibold flex items-center gap-x-2">
+                            <i class="fa-solid fa-bolt"></i>
+                            SCAN NOW
+                        </button>
+                    </div>
+                    <p class="text-[10px] text-zinc-500 mt-2">Live nmap scan • Shows status, OS, risk, zone &amp; more</p>
+                </div>
+                <!-- CHARTS ROW -->
+                <div class="grid grid-cols-2 gap-6 mb-10">
+                    <!-- Risk Distribution -->
+                    <div class="bg-zinc-900 rounded-3xl p-8">
+                        <div class="flex items-center justify-between mb-6">
+                            <h2 class="font-semibold text-xl">Risk Distribution</h2>
+                            <div class="text-xs px-4 py-1 bg-zinc-800 rounded-3xl">Feb 2026</div>
+                        </div>
+                        <canvas id="riskChart" height="140"></canvas>
+                    </div>
+
+                    <!-- Protocol Breakdown -->
+                    <div class="bg-zinc-900 rounded-3xl p-8">
+                        <div class="flex items-center justify-between mb-6">
+                            <h2 class="font-semibold text-xl">Protocol Exposure</h2>
+                        </div>
+                        <canvas id="protocolChart" height="140"></canvas>
+                    </div>
+                </div>
+
+                <!-- HIGH RISK TABLE -->
+                <div class="bg-zinc-900 rounded-3xl p-8">
+                    <div class="flex items-center justify-between mb-6">
+                        <h2 class="font-semibold text-2xl">🚨 Priority Remediation</h2>
+                        <input id="search-input" 
+                               onkeyup="filterTable()"
+                               type="text" placeholder="Search device or IP..." 
+                               class="bg-zinc-800 border border-zinc-700 focus:border-cyan-500 rounded-3xl px-6 py-3 text-sm w-80 outline-none">
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table id="high-risk-table" class="w-full">
+                            <thead>
+                                <tr class="text-zinc-500 text-xs border-b border-zinc-800">
+                                    <th class="py-4 text-left">Device</th>
+                                    <th class="py-4 text-left">Type</th>
+                                    <th class="py-4 text-left">IP</th>
+                                    <th class="py-4 text-left">Protocol</th>
+                                    <th class="py-4 text-left">Zone</th>
+                                    <th class="py-4 text-right">Days Inactive</th>
+                                    <th class="py-4 text-right">Risk Score</th>
+                                </tr>
+                            </thead>
+                            <tbody id="high-risk-body" class="text-sm"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+                <!-- SCAN RESULT WILL APPEAR HERE -->
+                <div id="scan-result-container" class="hidden"></div>
+            <!-- TAB 1: ALL ASSETS -->
+            <div id="tab-1" class="tab-content hidden">
+                <h1 class="text-4xl font-semibold mb-8">All Discovered Assets</h1>
+                <div class="bg-zinc-900 rounded-3xl p-8">
+                    <table id="all-assets-table" class="w-full text-sm">
+                        <thead class="text-zinc-500 text-xs">
+                            <tr class="border-b border-zinc-800">
+                                <th class="py-5 text-left">ID</th>
+                                <th class="py-5 text-left">Vendor</th>
+                                <th class="py-5 text-left">Device Type</th>
+                                <th class="py-5 text-left">IP Address</th>
+                                <th class="py-5 text-left">Protocol</th>
+                                <th class="py-5 text-left">Lifecycle</th>
+                                <th class="py-5 text-left">Zone</th>
+                                <th class="py-5 text-right">Risk</th>
+                            </tr>
+                        </thead>
+                        <tbody id="all-assets-body"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- TAB 2: RISK ANALYSIS -->
+            <div id="tab-2" class="tab-content hidden">
+                <h1 class="text-4xl font-semibold mb-8">Deep Risk Analysis</h1>
+                <div class="grid grid-cols-3 gap-6">
+                    <div class="col-span-2 bg-zinc-900 rounded-3xl p-8">
+                        <h3 class="text-xl mb-6">Risk Contributors Breakdown</h3>
+                        <div class="space-y-8">
+                            <div class="flex items-center gap-4">
+                                <div class="w-28 text-zinc-400 text-sm">OT in IT Zone</div>
+                                <div class="flex-1 h-3 bg-zinc-800 rounded-full overflow-hidden"><div class="h-3 w-1/3 bg-red-500"></div></div>
+                                <div class="text-red-400 font-medium">1 violation</div>
+                            </div>
+                            <div class="flex items-center gap-4">
+                                <div class="w-28 text-zinc-400 text-sm">EOL Devices</div>
+                                <div class="flex-1 h-3 bg-zinc-800 rounded-full overflow-hidden"><div class="h-3 w-2/3 bg-orange-500"></div></div>
+                                <div class="text-orange-400 font-medium">7 devices</div>
+                            </div>
+                            <div class="flex items-center gap-4">
+                                <div class="w-28 text-zinc-400 text-sm">Unknown Vendor</div>
+                                <div class="flex-1 h-3 bg-zinc-800 rounded-full overflow-hidden"><div class="h-3 w-3/4 bg-amber-500"></div></div>
+                                <div class="text-amber-400 font-medium">7 devices</div>
+                            </div>
+                            <div class="flex items-center gap-4">
+                                <div class="w-28 text-zinc-400 text-sm">Legacy Protocols</div>
+                                <div class="flex-1 h-3 bg-zinc-800 rounded-full overflow-hidden"><div class="h-3 w-full bg-yellow-500"></div></div>
+                                <div class="text-yellow-400 font-medium">11 devices</div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="bg-zinc-900 rounded-3xl p-8">
+                        <h3 class="text-xl mb-6">Top 3 Threats</h3>
+                        <div class="space-y-6 text-sm">
+                            <div class="flex gap-4">
+                                <div class="text-4xl">1</div>
+                                <div>
+                                    <div class="font-medium">Modbus in Internal Zone</div>
+                                    <div class="text-red-400">DEV014 • 150 risk points</div>
+                                </div>
+                            </div>
+                            <div class="flex gap-4">
+                                <div class="text-4xl">2</div>
+                                <div>
+                                    <div class="font-medium">Telnet Exposure</div>
+                                    <div class="text-orange-400">DEV012, DEV005, DEV019</div>
+                                </div>
+                            </div>
+                            <div class="flex gap-4">
+                                <div class="text-4xl">3</div>
+                                <div>
+                                    <div class="font-medium">SMBv1 Legacy Servers</div>
+                                    <div class="text-amber-400">DEV002, DEV010, DEV020</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB 3: REPORTS -->
+            <div id="tab-3" class="tab-content hidden">
+                <h1 class="text-4xl font-semibold mb-8">Executive Reports</h1>
+                <div class="bg-zinc-900 rounded-3xl p-12 text-center">
+                    <i class="fa-solid fa-file-pdf text-8xl text-red-500 mb-6"></i>
+                    <p class="text-2xl font-medium mb-2">Full PDF Risk Report</p>
+                    <p class="text-zinc-500 mb-8">Generated on Feb 20, 2026 • 18 pages</p>
+                    <button onclick="alert('In a real deployment this would download the PDF.\n\nFor now, enjoy the live dashboard! 🎉')"
+                            class="bg-white text-black px-10 py-4 rounded-3xl font-semibold text-lg hover:bg-cyan-400 transition">
+                        Download Full Report (PDF)
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- DEVICE DETAIL MODAL -->
+    <div id="modal" class="hidden fixed inset-0 bg-black/70 flex items-center justify-center z-[100]">
+        <div class="modal bg-zinc-900 w-full max-w-lg mx-4 rounded-3xl overflow-hidden">
+            <div class="p-8">
+                <div class="flex justify-between items-center mb-6">
+                    <div id="modal-id" class="font-mono text-2xl font-bold"></div>
+                    <button onclick="closeModal()" class="text-zinc-400 hover:text-white"><i class="fa-solid fa-xmark text-2xl"></i></button>
+                </div>
+                <div id="modal-content" class="space-y-6"></div>
+            </div>
+            <div class="bg-zinc-950 px-8 py-6 flex justify-end gap-4 border-t border-zinc-800">
+                <button onclick="closeModal()" class="px-8 py-3 rounded-3xl border border-zinc-700">Close</button>
+                <button onclick="alert('Ticket created in ServiceNow (demo)')" 
+                        class="px-8 py-3 bg-red-600 hover:bg-red-700 rounded-3xl">Create Remediation Ticket</button>
+            </div>
+        </div>
+    </div>
+    <!-- ADD DEVICE MODAL -->
+<div id="add-device-modal" class="hidden fixed inset-0 bg-black/70 flex items-center justify-center z-[100]">
+    <div class="bg-zinc-900 w-full max-w-2xl mx-4 rounded-3xl overflow-hidden">
+        <div class="p-8">
+            <div class="flex justify-between items-center mb-6">
+                <h2 class="text-2xl font-bold">Add New Device</h2>
+                <button onclick="closeAddModal()" class="text-zinc-400 hover:text-white">
+                    <i class="fa-solid fa-xmark text-2xl"></i>
+                </button>
+            </div>
+
+            <form id="add-device-form" class="grid grid-cols-2 gap-6 text-sm">
+                <div>
+                    <label class="block text-zinc-400 mb-1">Device ID</label>
+                    <input type="text" id="new-device-id" class="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-4 py-2 focus:outline-none focus:border-cyan-500" required placeholder="DEV021">
+                </div>
+                <div>
+                    <label class="block text-zinc-400 mb-1">IP Address</label>
+                    <input type="text" id="new-ip" class="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-4 py-2 focus:outline-none focus:border-cyan-500" required placeholder="10.0.12.50">
+                </div>
+                <div>
+                    <label class="block text-zinc-400 mb-1">Vendor</label>
+                    <input type="text" id="new-vendor" class="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-4 py-2 focus:outline-none focus:border-cyan-500" placeholder="Cisco / Unknown">
+                </div>
+                <div>
+                    <label class="block text-zinc-400 mb-1">Device Type</label>
+                    <input type="text" id="new-type" class="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-4 py-2 focus:outline-none focus:border-cyan-500" required placeholder="Router / Server">
+                </div>
+                <div>
+                    <label class="block text-zinc-400 mb-1">Protocol</label>
+                    <select id="new-protocol" class="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-4 py-2 focus:outline-none focus:border-cyan-500">
+                        <option>HTTPS</option>
+                        <option>SMBv1</option>
+                        <option>Telnet</option>
+                        <option>FTP</option>
+                        <option>Modbus</option>
+                        <option>DNS</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-zinc-400 mb-1">Lifecycle Status</label>
+                    <select id="new-lifecycle" class="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-4 py-2 focus:outline-none focus:border-cyan-500">
+                        <option>Modern</option>
+                        <option>Legacy</option>
+                        <option>EOL</option>
+                        <option>Unknown</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-zinc-400 mb-1">Network Zone</label>
+                    <input type="text" id="new-zone" class="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-4 py-2 focus:outline-none focus:border-cyan-500" placeholder="OT_Network / Internal">
+                </div>
+                <div>
+                    <label class="block text-zinc-400 mb-1">Days Since Last Seen</label>
+                    <input type="number" id="new-days" class="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-4 py-2 focus:outline-none focus:border-cyan-500" min="0" value="0">
+                </div>
+
+                <!-- You can add more fields: MAC, Firmware, Port, etc. -->
+
+                <div class="col-span-2 flex justify-end gap-4 mt-6">
+                    <button type="button" onclick="closeAddModal()" class="px-6 py-3 rounded-3xl border border-zinc-700 hover:bg-zinc-800">
+                        Cancel
+                    </button>
+                    <button type="submit" class="px-8 py-3 bg-cyan-600 hover:bg-cyan-700 rounded-3xl font-medium">
+                        Add Device
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+    <script>
+    const API = "http://127.0.0.1:8000";
+
+
+    async function loadFromBackend() {
+        try {
+            const res = await fetch(`${API}/devices`);
+            devices = await res.json();
+            renderKPIs();
+            renderCharts();
+            renderHighRiskTable();
+            renderAllAssets();
+            renderProtocolList();
+        } catch (e) {
+            console.error(e);
+            alert("Backend not running! Start backend.py first.");
+        }
+    }
+
+    // ==================== PUSH NOTIFICATIONS ====================
+    let swRegistration = null;
+
+    async function enablePush() {
+        if (!('Notification' in window) || !('serviceWorker' in navigator)) {
+            return alert("Push notifications not supported in this browser");
+        }
+
+        const permission = await Notification.requestPermission();
+        if (permission !== "granted") return alert("Permission denied");
+
+        if (!swRegistration) {
+            swRegistration = await navigator.serviceWorker.register("sw.js");
+        }
+
+        const subscription = await swRegistration.pushManager.subscribe({
+            userVisibleOnly: true,
+            applicationServerKey: urlBase64ToUint8Array("YOUR_PUBLIC_KEY_HERE")  // ← REPLACE with VAPID_PUBLIC_KEY
+        });
+
+        await fetch(`${API}/subscribe`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(subscription)
+        });
+
+        alert("✅ Push notifications enabled! You will now receive real alerts.");
+    }
+
+    function urlBase64ToUint8Array(base64String) {
+        const padding = '='.repeat((4 - base64String.length % 4) % 4);
+        const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+        const rawData = window.atob(base64);
+        const outputArray = new Uint8Array(rawData.length);
+        for (let i = 0; i < rawData.length; ++i) outputArray[i] = rawData.charCodeAt(i);
+        return outputArray;
+    }
+
+
+
+        // ==================== DATA ====================
+        const rawCSV = `Device_ID,IP_Address,MAC_Address,Vendor,Device_Type,Protocol_Used,OS_or_Firmware,Open_Port,Lifecycle_Status,Network_Zone,Last_Seen_Days_Ago
+DEV001,10.0.1.5,00:1A:2B:3C:4D:01,Dell,Application Server,HTTPS,Windows Server 2019,443,Modern,DataCenter,1
+DEV002,10.0.1.8,00:1A:2B:3C:4D:02,HP,Database Server,SMBv1,Windows Server 2008,445,EOL,Internal,2
+DEV003,10.0.2.12,00:1A:2B:3C:4D:03,Cisco,Managed Switch,DNS,IOS 15.2,53,Legacy,CoreNetwork,0
+DEV004,10.0.2.15,00:1A:2B:3C:4D:04,Unknown,PLC Controller,Modbus,Firmware v2.1,502,Unknown,OT_Network,5
+DEV005,10.0.3.7,00:1A:2B:3C:4D:05,Siemens,HMI Terminal,Telnet,Firmware v1.3,23,Legacy,OT_Network,3
+DEV006,10.0.3.10,00:1A:2B:3C:4D:06,Unknown,Smart Meter,FTP,Firmware v3.0,21,EOL,FieldNetwork,7
+DEV007,10.0.4.22,00:1A:2B:3C:4D:07,Lenovo,Workstation,HTTPS,Windows 10,443,Modern,UserZone,0
+DEV008,10.0.4.25,00:1A:2B:3C:4D:08,Juniper,Firewall,HTTPS,Junos OS,443,Modern,Perimeter,0
+DEV009,10.0.5.30,00:1A:2B:3C:4D:09,Unknown,RTU,Modbus,Firmware v1.0,502,Unknown,OT_Network,10
+DEV010,10.0.5.35,00:1A:2B:3C:4D:10,IBM,File Server,SMBv1,Windows Server 2003,445,EOL,ArchiveZone,15
+DEV011,10.0.6.5,00:1A:2B:3C:4D:11,Dell,Backup Server,FTP,Linux 5.0,21,Legacy,Internal,3
+DEV012,10.0.6.8,00:1A:2B:3C:4D:12,Unknown,Traffic Controller,Telnet,Firmware v1.1,23,Unknown,FieldNetwork,6
+DEV013,10.0.7.10,00:1A:2B:3C:4D:13,Cisco,Router,DNS,IOS 12.4,53,Legacy,CoreNetwork,0
+DEV014,10.0.7.12,00:1A:2B:3C:4D:14,Unknown,RTU,Modbus,Firmware v1.2,502,EOL,Internal,9
+DEV015,10.0.8.15,00:1A:2B:3C:4D:15,HP,Print Server,SMBv1,Windows Server 2008,445,Legacy,UserZone,4
+DEV016,10.0.9.20,00:1A:2B:3C:4D:16,Unknown,SCADA Node,Modbus,Firmware v3.3,502,Unknown,OT_Network,12
+DEV017,10.0.9.25,00:1A:2B:3C:4D:17,Lenovo,Laptop,HTTPS,Windows 11,443,Modern,UserZone,0
+DEV018,10.0.10.5,00:1A:2B:3C:4D:18,Unknown,Energy Meter,FTP,Firmware v2.0,21,EOL,FieldNetwork,8
+DEV019,10.0.10.7,00:1A:2B:3C:4D:19,Siemens,HMI,Telnet,Firmware v1.5,23,Legacy,OT_Network,6
+DEV020,10.0.11.2,00:1A:2B:3C:4D:20,IBM,Archive Server,SMBv1,AIX 6.1,445,EOL,ArchiveZone,14`;
+
+        let devices = [];
+
+        function parseCSV() {
+            const lines = rawCSV.trim().split('\n');
+            const headers = lines[0].split(',');
+            devices = lines.slice(1).map(line => {
+                const values = line.split(',');
+                let obj = {};
+                headers.forEach((h, i) => obj[h] = values[i]);
+                obj.Last_Seen_Days_Ago = parseInt(obj.Last_Seen_Days_Ago);
+                obj.Open_Port = parseInt(obj.Open_Port);
+                return obj;
+            });
+            // Calculate risk scores
+            devices.forEach(d => d.Risk_Score = calculateRisk(d));
+        }
+
+        function calculateRisk(d) {
+            let risk = 0;
+            const p = d.Protocol_Used;
+            if (p === "Telnet") risk += 40;
+            else if (p === "SMBv1") risk += 35;
+            else if (p === "FTP") risk += 30;
+            else if (p === "Modbus") risk += 25;
+
+            const l = d.Lifecycle_Status;
+            if (l === "Legacy") risk += 20;
+            else if (l === "EOL") risk += 40;
+            else if (l === "Unknown") risk += 30;
+
+            if (d.Vendor === "Unknown") risk += 25;
+            if (d.Last_Seen_Days_Ago > 5) risk += 10;
+            if (p === "Modbus" && d.Network_Zone === "Internal") risk += 50;
+
+            return risk;
+        }
+
+        // ==================== RENDER FUNCTIONS ====================
+        function renderKPIs() {
+            const critical = devices.filter(d => d.Risk_Score >= 100).length;
+            const high = devices.filter(d => d.Risk_Score >= 70 && d.Risk_Score < 100).length;
+            const modbusInternal = devices.filter(d => d.Protocol_Used === "Modbus" && d.Network_Zone === "Internal").length;
+            const unknown = devices.filter(d => d.Vendor === "Unknown").length;
+
+            const html = `
+                <div class="bg-zinc-900 rounded-3xl p-6 border border-red-900/50">
+                    <div class="text-red-400 text-xs font-medium tracking-widest">CRITICAL</div>
+                    <div class="text-6xl font-bold text-red-400">${critical}</div>
+                    <div class="text-zinc-500 text-sm">≥100 points</div>
+                </div>
+                <div class="bg-zinc-900 rounded-3xl p-6">
+                    <div class="text-orange-400 text-xs font-medium tracking-widest">HIGH RISK</div>
+                    <div class="text-6xl font-bold text-orange-400">${high}</div>
+                    <div class="text-zinc-500 text-sm">70–99 points</div>
+                </div>
+                <div class="bg-zinc-900 rounded-3xl p-6">
+                    <div class="text-amber-400 text-xs font-medium tracking-widest">MODBUS IN IT</div>
+                    <div class="text-6xl font-bold text-amber-400">${modbusInternal}</div>
+                    <div class="text-zinc-500 text-sm">Zone violation</div>
+                </div>
+                <div class="bg-zinc-900 rounded-3xl p-6">
+                    <div class="text-cyan-400 text-xs font-medium tracking-widest">SHADOW IT</div>
+                    <div class="text-6xl font-bold text-cyan-400">${unknown}</div>
+                    <div class="text-zinc-500 text-sm">Unknown vendor</div>
+                </div>
+            `;
+            document.getElementById("kpi-row").innerHTML = html;
+
+            // Sidebar metrics
+            document.getElementById("sidebar-metrics").innerHTML = `
+                <div class="flex justify-between"><span class="text-zinc-400">Total Assets</span><span class="font-semibold">${devices.length}</span></div>
+                <div class="flex justify-between"><span class="text-zinc-400">Avg Risk</span><span class="font-semibold">${(devices.reduce((a,b)=>a+b.Risk_Score,0)/devices.length).toFixed(0)}</span></div>
+                <div class="flex justify-between"><span class="text-red-400">Highest Risk</span><span class="font-semibold text-red-400">150</span></div>
+            `;
+        }
+
+        let riskChartInstance, protocolChartInstance;
+
+        function renderCharts() {
+            // Risk Distribution
+            const categories = ['Critical (100+)', 'High (70-99)', 'Medium (40-69)', 'Low (<40)'];
+            const counts = [
+                devices.filter(d => d.Risk_Score >= 100).length,
+                devices.filter(d => d.Risk_Score >= 70 && d.Risk_Score < 100).length,
+                devices.filter(d => d.Risk_Score >= 40 && d.Risk_Score < 70).length,
+                devices.filter(d => d.Risk_Score < 40).length
+            ];
+
+            if (riskChartInstance) riskChartInstance.destroy();
+            riskChartInstance = new Chart(document.getElementById('riskChart'), {
+                type: 'bar',
+                data: {
+                    labels: categories,
+                    datasets: [{
+                        label: 'Devices',
+                        data: counts,
+                        backgroundColor: ['#ef4444', '#f59e0b', '#eab308', '#22c55e'],
+                        borderRadius: 8,
+                    }]
+                },
+                options: { responsive: true, plugins: { legend: { display: false } }, scales: { y: { grid: { color: '#27272a' } } } }
+            });
+
+            // Protocol Pie
+            const protocols = {};
+            devices.forEach(d => protocols[d.Protocol_Used] = (protocols[d.Protocol_Used] || 0) + 1);
+
+            if (protocolChartInstance) protocolChartInstance.destroy();
+            protocolChartInstance = new Chart(document.getElementById('protocolChart'), {
+                type: 'doughnut',
+                data: {
+                    labels: Object.keys(protocols),
+                    datasets: [{
+                        data: Object.values(protocols),
+                        backgroundColor: ['#06b67f', '#eab308', '#ef4444', '#3b82f6', '#8b5cf6']
+                    }]
+                },
+                options: { responsive: true, plugins: { legend: { position: 'bottom', labels: { color: '#d1d5db', boxWidth: 12 } } } }
+            });
+        }
+
+        function renderHighRiskTable(filteredDevices = null) {
+            const tbody = document.getElementById("high-risk-body");
+            tbody.innerHTML = "";
+            const list = filteredDevices || devices.filter(d => d.Risk_Score >= 70).sort((a,b) => b.Risk_Score - a.Risk_Score);
+
+            list.forEach(d => {
+                const row = document.createElement("tr");
+                row.className = "border-b border-zinc-800 hover:bg-zinc-800/50 cursor-pointer";
+                row.onclick = () => showDeviceModal(d);
+                row.innerHTML = `
+                    <td class="py-5 font-medium">${d.Device_ID}</td>
+                    <td class="py-5 text-zinc-400">${d.Device_Type}</td>
+                    <td class="py-5 font-mono text-xs">${d.IP_Address}</td>
+                    <td class="py-5">
+                        <span class="px-3 py-1 text-xs rounded-3xl ${d.Protocol_Used==='Telnet'?'bg-red-900 text-red-300':d.Protocol_Used==='Modbus'?'bg-amber-900 text-amber-300':'bg-zinc-700'}">
+                            ${d.Protocol_Used}
+                        </span>
+                    </td>
+                    <td class="py-5">${d.Network_Zone}</td>
+                    <td class="py-5 text-right">${d.Last_Seen_Days_Ago}</td>
+                    <td class="py-5 text-right font-semibold ${d.Risk_Score>=100?'text-red-400':d.Risk_Score>=70?'text-orange-400':'text-yellow-400'}">${d.Risk_Score}</td>
+                `;
+                tbody.appendChild(row);
+            });
+        }
+
+        function renderAllAssets() {
+            const tbody = document.getElementById("all-assets-body");
+            tbody.innerHTML = "";
+            devices.sort((a,b) => b.Risk_Score - a.Risk_Score).forEach(d => {
+                const row = document.createElement("tr");
+                row.className = "border-b border-zinc-800 hover:bg-zinc-800/50 cursor-pointer";
+                row.onclick = () => showDeviceModal(d);
+                row.innerHTML = `
+                    <td class="py-5 font-medium">${d.Device_ID}</td>
+                    <td class="py-5">${d.Vendor}</td>
+                    <td class="py-5">${d.Device_Type}</td>
+                    <td class="py-5 font-mono text-xs">${d.IP_Address}</td>
+                    <td class="py-5">${d.Protocol_Used}</td>
+                    <td class="py-5">
+                        <span class="px-3 py-1 rounded-3xl text-xs ${d.Lifecycle_Status==='EOL'?'bg-red-900 text-red-300':d.Lifecycle_Status==='Unknown'?'bg-amber-900 text-amber-300':'bg-emerald-900 text-emerald-300'}">
+                            ${d.Lifecycle_Status}
+                        </span>
+                    </td>
+                    <td class="py-5">${d.Network_Zone}</td>
+                    <td class="py-5 text-right font-bold ${d.Risk_Score>=100?'text-red-400':''}">${d.Risk_Score}</td>
+                `;
+                tbody.appendChild(row);
+            });
+        }
+
+        function renderProtocolList() {
+            const protos = {};
+            devices.forEach(d => protos[d.Protocol_Used] = (protos[d.Protocol_Used]||0) + 1);
+            let html = "";
+            Object.keys(protos).forEach(p => {
+                html += `<div onclick="filterByProtocol('${p}')" class="px-4 py-3 hover:bg-zinc-800 rounded-2xl flex justify-between cursor-pointer">
+                    <span>${p}</span><span class="text-zinc-500">${protos[p]}</span>
+                </div>`;
+            });
+            document.getElementById("protocol-list").innerHTML = html;
+        }
+
+        // ==================== INTERACTIONS ====================
+        function showDeviceModal(device) {
+            document.getElementById("modal").classList.remove("hidden");
+            document.getElementById("modal-id").textContent = device.Device_ID;
+
+            const content = document.getElementById("modal-content");
+            content.innerHTML = `
+                <div class="grid grid-cols-2 gap-6 text-sm">
+                    <div><span class="text-zinc-400">IP:</span><br><span class="font-mono">${device.IP_Address}</span></div>
+                    <div><span class="text-zinc-400">MAC:</span><br><span class="font-mono">${device.MAC_Address}</span></div>
+                    <div><span class="text-zinc-400">Vendor:</span><br>${device.Vendor}</div>
+                    <div><span class="text-zinc-400">Type:</span><br>${device.Device_Type}</div>
+                    <div><span class="text-zinc-400">Protocol:</span><br>${device.Protocol_Used}</div>
+                    <div><span class="text-zinc-400">Zone:</span><br>${device.Network_Zone}</div>
+                    <div><span class="text-zinc-400">Lifecycle:</span><br>${device.Lifecycle_Status}</div>
+                    <div><span class="text-zinc-400">Last Seen:</span><br>${device.Last_Seen_Days_Ago} days ago</div>
+                </div>
+                <div class="pt-6 border-t border-zinc-800">
+                    <div class="flex items-center gap-4">
+                        <div class="text-6xl font-bold ${device.Risk_Score >= 100 ? 'text-red-400' : 'text-orange-400'}">${device.Risk_Score}</div>
+                        <div>
+                            <div class="uppercase text-xs tracking-widest">Risk Score</div>
+                            <div class="text-emerald-400 text-sm">Immediate action recommended</div>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function closeModal() {
+            document.getElementById("modal").classList.add("hidden");
+        }
+
+        function filterTable() {
+            const term = document.getElementById("search-input").value.toLowerCase();
+            const filtered = devices.filter(d => 
+                d.Device_ID.toLowerCase().includes(term) ||
+                d.IP_Address.toLowerCase().includes(term) ||
+                d.Device_Type.toLowerCase().includes(term)
+            ).filter(d => d.Risk_Score >= 70);
+            renderHighRiskTable(filtered);
+        }
+
+        function filterByRisk(min) {
+            const filtered = devices.filter(d => d.Risk_Score >= min);
+            renderHighRiskTable(filtered);
+            switchTab(0); // stay on dashboard
+        }
+
+        function filterByProtocol(proto) {
+            const filtered = devices.filter(d => d.Protocol_Used === proto && d.Risk_Score >= 70);
+            renderHighRiskTable(filtered);
+            switchTab(0);
+        }
+
+        function showAll() {
+            renderHighRiskTable();
+        }
+
+        function exportCSV() {
+            let csv = "Device_ID,IP,Type,Protocol,Risk_Score\n";
+            devices.forEach(d => {
+                csv += `${d.Device_ID},${d.IP_Address},${d.Device_Type},${d.Protocol_Used},${d.Risk_Score}\n`;
+            });
+            const blob = new Blob([csv], { type: 'text/csv' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'SecureSight_Asset_Report_Feb2026.csv';
+            a.click();
+        }
+
+        function switchTab(tab) {
+            document.querySelectorAll('.tab-content').forEach((el, i) => {
+                el.classList.toggle('hidden', i !== tab);
+            });
+            document.querySelectorAll('.nav-link').forEach((el, i) => {
+                el.classList.toggle('active', i === tab);
+                el.classList.toggle('text-cyan-400', i === tab);
+            });
+        }
+
+         // ==================== INIT ====================
+    function init() {
+        loadFromBackend();   // ← Now loads from backend instead of rawCSV
+        console.log('%cStallions Dashboard + Push Ready! 🚀', 'color:#22d3ee; font-size:13px');
+    }
+    // ==================== REAL-TIME IP SCAN ====================
+async function performIPScan() {
+    const ip = document.getElementById("scan-ip-input").value.trim();
+    if (!ip) return alert("Enter an IP address");
+    if (!/^\d{1,3}(\.\d{1,3}){3}$/.test(ip)) return alert("Please enter a valid IP");
+
+    try {
+        const res = await fetch(`${API}/scan-ip?ip=${encodeURIComponent(ip)}`);
+        if (!res.ok) {
+            const err = await res.json();
+            throw new Error(err.detail || "Unknown error");
+        }
+        const data = await res.json();
+        displayScanResult(data);
+    } catch (e) {
+        alert(`❌ Scan failed: ${e.message}\n\nMake sure nmap is installed on the server.`);
+    }
+}
+
+function displayScanResult(data) {
+    window.currentScanData = data;   // for "Add to Assets"
+
+    const container = document.getElementById("scan-result-container");
+    container.classList.remove("hidden");
+
+    let portsHTML = '';
+    if (data.Open_Ports && data.Open_Ports.length) {
+        portsHTML = `<div class="mt-8 pt-6 border-t border-zinc-800">
+            <div class="text-xs uppercase tracking-widest text-zinc-400 mb-3">OPEN PORTS / SERVICES</div>
+            <div class="flex flex-wrap gap-2">` +
+            data.Open_Ports.map(p => `<span class="px-4 py-1 bg-zinc-800 text-xs font-mono rounded-3xl">${p}</span>`).join('') +
+            `</div></div>`;
+    }
+
+    const html = `
+        <div class="bg-zinc-900 rounded-3xl p-8 border border-emerald-900/30">
+            <div class="flex justify-between mb-6">
+                <div class="flex items-center gap-4">
+                    <div class="text-5xl">📡</div>
+                    <div>
+                        <div class="font-mono text-4xl font-bold text-emerald-400">${data.IP_Address}</div>
+                        <div class="text-emerald-400">${data.Device_Type}</div>
+                    </div>
+                </div>
+                <button onclick="this.closest('#scan-result-container').classList.add('hidden'); this.closest('#scan-result-container').innerHTML='';" 
+                        class="text-3xl text-zinc-400 hover:text-white">×</button>
+            </div>
+
+            <div class="grid grid-cols-3 gap-6 text-center">
+                <div>
+                    <div class="text-xs text-zinc-400">STATUS</div>
+                    <div class="text-4xl font-bold ${data.Status==='UP'?'text-emerald-400':'text-red-400'}">${data.Status}</div>
+                </div>
+                <div>
+                    <div class="text-xs text-zinc-400">RISK</div>
+                    <div class="text-4xl font-bold ${data.Risk_Level==='Critical'?'text-red-400':data.Risk_Level==='High'?'text-orange-400':'text-amber-400'}">${data.Risk_Level}</div>
+                    <div class="text-xs">Score ${data.Risk_Score}</div>
+                </div>
+                <div>
+                    <div class="text-xs text-zinc-400">ZONE</div>
+                    <div class="text-3xl font-semibold">${data.Network_Zone}</div>
+                </div>
+            </div>
+
+            <div class="mt-10 grid grid-cols-2 gap-x-8 gap-y-5 text-sm">
+                <div class="flex justify-between"><span class="text-zinc-400">OS/Firmware</span><span class="font-medium">${data.OS_or_Firmware}</span></div>
+                <div class="flex justify-between"><span class="text-zinc-400">Version/Services</span><span class="font-medium text-right">${data.Version}</span></div>
+                <div class="flex justify-between"><span class="text-zinc-400">Days Inactive</span><span class="font-medium">${data.Last_Seen_Days_Ago} days</span></div>
+                <div class="flex justify-between"><span class="text-zinc-400">Vendor</span><span class="font-medium">${data.Vendor}</span></div>
+            </div>
+
+            ${portsHTML}
+
+            <div class="mt-10 flex gap-4">
+                <button onclick="addScannedToAssets()" 
+                        class="flex-1 bg-violet-600 hover:bg-violet-700 py-4 rounded-3xl font-medium">
+                    ➕ Add to Asset Inventory
+                </button>
+                <button onclick="this.closest('#scan-result-container').classList.add('hidden'); this.closest('#scan-result-container').innerHTML='';" 
+                        class="flex-1 border border-zinc-700 hover:bg-zinc-800 py-4 rounded-3xl">
+                    Dismiss
+                </button>
+            </div>
+        </div>
+    `;
+    container.innerHTML = html;
+}
+
+async function addScannedToAssets() {
+    if (!window.currentScanData) return;
+    const d = window.currentScanData;
+
+    const newDevice = {
+        Device_ID: `SCAN_${d.IP_Address.replace(/\./g, '_')}`,
+        IP_Address: d.IP_Address,
+        Vendor: d.Vendor,
+        Device_Type: d.Device_Type,
+        Protocol_Used: d.Open_Ports && d.Open_Ports.length ? d.Open_Ports[0].split('/')[1].toUpperCase() : "UNKNOWN",
+        Lifecycle_Status: d.Lifecycle_Status,
+        Network_Zone: d.Network_Zone,
+        Last_Seen_Days_Ago: d.Last_Seen_Days_Ago,
+        MAC_Address: "00:00:00:00:00:00",
+        OS_or_Firmware: d.OS_or_Firmware,
+        Open_Port: d.Open_Ports && d.Open_Ports.length ? parseInt(d.Open_Ports[0]) || 0 : 0
+    };
+
+    try {
+        const res = await fetch(`${API}/add-device`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(newDevice)
+        });
+        if (res.ok) {
+            alert(`✅ ${d.IP_Address} added to your assets!`);
+            document.getElementById("scan-result-container").classList.add("hidden");
+            loadFromBackend();   // refresh everything
+        } else {
+            alert("Failed to add device");
+        }
+    } catch (e) {
+        alert("Add error: " + e.message);
+    }
+}
+    window.onload = init;
+    function openAddModal() {
+    document.getElementById("add-device-modal").classList.remove("hidden");
+}
+
+function closeAddModal() {
+    document.getElementById("add-device-modal").classList.add("hidden");
+    document.getElementById("add-device-form").reset();
+}
+
+document.getElementById("add-device-form").addEventListener("submit", async function(e) {
+    e.preventDefault();
+
+    const newDevice = {
+        Device_ID: document.getElementById("new-device-id").value.trim(),
+        IP_Address: document.getElementById("new-ip").value.trim(),
+        Vendor: document.getElementById("new-vendor").value.trim() || "Unknown",
+        Device_Type: document.getElementById("new-type").value.trim(),
+        Protocol_Used: document.getElementById("new-protocol").value,
+        Lifecycle_Status: document.getElementById("new-lifecycle").value,
+        Network_Zone: document.getElementById("new-zone").value.trim() || "Internal",
+        Last_Seen_Days_Ago: parseInt(document.getElementById("new-days").value) || 0,
+        MAC_Address: "00:00:00:00:00:00",           // dummy - can make editable
+        OS_or_Firmware: "Unknown",
+        Open_Port: 0
+    };
+
+    // Calculate risk on frontend (or let backend do it)
+    newDevice.Risk_Score = calculateRisk(newDevice);
+
+    try {
+        const response = await fetch("http://127.0.0.1:8000/add-device", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(newDevice)
+        });
+
+        if (!response.ok) throw new Error("Failed to add device");
+
+        alert("Device added successfully!");
+        closeAddModal();
+        loadFromBackend();  // refresh data
+    } catch (err) {
+        alert("Error adding device: " + err.message);
+    }
+});
+    </script>
+</body>
+</html>
